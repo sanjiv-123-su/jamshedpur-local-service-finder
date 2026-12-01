@@ -1,0 +1,23 @@
+{
+  "name": "jamshedpur-local-service-finder",
+  "version": "1.0.0",
+  "description": "Production-quality MVP marketplace connecting customers with local service providers in Jamshedpur, Jharkhand.",
+  "private": true,
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test"
+  },
+  "keywords": [
+    "jamshedpur",
+    "local-services",
+    "marketplace",
+    "express",
+    "react",
+    "mongodb"
+  ],
+  "author": "",
+  "license": "ISC"
+}
