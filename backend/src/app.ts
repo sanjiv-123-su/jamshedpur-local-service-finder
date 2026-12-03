@@ -1,12 +1,17 @@
-import express, { Application, Request, Response, NextFunction } from 'express';
+import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import morgan from 'morgan';
 import { env } from './config/env';
-import { getDatabaseStatus } from './config/database';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { apiRateLimiter } from './middleware/rateLimiter';
+import { requestLogger } from './middleware/requestLogger';
+import apiRouter from './routes';
 
 const app: Application = express();
+
+// Trust first reverse-proxy hop (e.g., Render) so rate limiting uses real client IP
+app.set('trust proxy', 1);
 
 // Security HTTP headers
 app.use(helmet());
@@ -20,18 +25,16 @@ app.use(
 );
 
 // Body parsers
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Cookie parser for refresh token cookies
 app.use(cookieParser());
 
-// HTTP request logging in development
-if (env.NODE_ENV !== 'test') {
-  app.use(morgan('dev'));
-}
+// Correlation ID and structured HTTP request logging
+app.use(requestLogger);
 
-// Root route
+// Root welcome route
 app.get('/', (_req: Request, res: Response) => {
   res.status(200).json({
     message: 'Welcome to Jamshedpur Local Service Finder API',
@@ -41,33 +44,13 @@ app.get('/', (_req: Request, res: Response) => {
   });
 });
 
-// Health check endpoint
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'healthy',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    environment: env.NODE_ENV,
-    database: getDatabaseStatus(),
-  });
-});
+// Rate-limited API routes
+app.use('/api', apiRateLimiter, apiRouter);
 
 // 404 handler for unknown routes
-app.use((req: Request, res: Response) => {
-  res.status(404).json({
-    success: false,
-    message: `Cannot ${req.method} ${req.originalUrl} - Route not found`,
-  });
-});
+app.use(notFoundHandler);
 
-// Central error handler fallback
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('Unhandled Application Error:', err);
-  res.status(500).json({
-    success: false,
-    message: 'Internal server error',
-    error: env.NODE_ENV === 'development' ? err.message : undefined,
-  });
-});
+// Central error handler
+app.use(errorHandler);
 
 export default app;
